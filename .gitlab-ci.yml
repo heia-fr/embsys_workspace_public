@@ -1,0 +1,223 @@
+# ─────────────────────────────────────────────────────────────
+#  Zephyr Twister CI for bike_computer QEMU tests
+#  This GitLab CI file runs the bike_computer test suite on qemu_x86.
+#  Replace `default.image` with your Zephyr OS Docker image if one is
+#  available in your registry.
+# ─────────────────────────────────────────────────────────────
+
+variables:
+  ZEPHYR_SDK_VERSION: "1.0.1"
+  ZEPHYR_SDK_INSTALL: "$CI_PROJECT_DIR/zephyr-sdk-${ZEPHYR_SDK_VERSION}"
+  WEST_MANIFEST_FILE: "manifest-repo/west.yml"
+  TWISTER_ROOT: "weather_station/tests"
+  TWISTER_PLATFORM: "qemu_x86"
+  ZEPHYR_BASE: "$CI_PROJECT_DIR/deps/zephyr"
+  ZEPHYR_TOOLCHAIN_VARIANT: "zephyr"
+  USE_CCACHE: "1"
+  CCACHE_DIR: "$CI_PROJECT_DIR/.cache/ccache"
+
+  # Sync variables
+  PUBLIC_REPO: "heia-fr/embsys_workspace_public"
+  PUBLIC_BRANCH: "main"
+  # Set PUBLIC_REPO_TOKEN as a masked GitLab CI variable with GitHub write access.
+
+default:
+  image: ghcr.io/zephyrproject-rtos/ci:latest
+  # Use the Zephyr-provided CI container image.
+  # If your GitLab runner cannot pull GHCR, replace this with a registry mirror.
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+    - when: never
+
+.cache_west: &cache_west
+  key:
+    files:
+      - manifest-repo/west.yml
+    prefix: "west-modules"
+  paths:
+    - "deps/"
+  policy: pull-push
+
+.cache_pip: &cache_pip
+  key:
+    files:
+      - manifest-repo/west.yml
+    prefix: "pip-$CI_RUNNER_OS"
+  paths:
+    - ".cache/pip/"
+  policy: pull-push
+
+.cache_sdk: &cache_sdk
+  key: "zephyr-sdk-${ZEPHYR_SDK_VERSION}-x86_64"
+  paths:
+    - "$ZEPHYR_SDK_INSTALL/"
+  policy: pull-push
+
+.cache_ccache: &cache_ccache
+  key: "ccache-${TWISTER_PLATFORM}-${CI_COMMIT_SHA}"
+  paths:
+    - ".cache/ccache/"
+  policy: pull-push
+
+stages:
+  - sync
+  - test
+
+twister:
+  stage: test
+  timeout: 60 minutes
+  cache:
+    - <<: *cache_west
+    - <<: *cache_pip
+    - <<: *cache_sdk
+    - <<: *cache_ccache
+  before_script:
+    - export ZEPHYR_BASE="$CI_PROJECT_DIR/deps/zephyr"
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends qemu-system-x86 jq
+    - apt-get install -y wget xz-utils
+    - python3 -m venv .venv
+    - .venv/bin/pip install --upgrade pip
+    - .venv/bin/pip install west
+    - |
+      # Remove any stale west metadata to ensure clean initialization
+      rm -rf .west
+      echo "Cleaned up .west directory"
+  script:
+    - set -xe
+    - |
+      if [ ! -f "deps/zephyr/CMakeLists.txt" ]; then
+        echo "deps/zephyr not found, initializing with west..."
+        echo "Current directory: $(pwd)"
+        echo "WEST_MANIFEST_FILE: $WEST_MANIFEST_FILE"
+        echo "Using absolute path: $CI_PROJECT_DIR/$WEST_MANIFEST_FILE"
+        ls -la .west 2>/dev/null || echo ".west directory doesn't exist (good)"
+        .venv/bin/west init --mf "$CI_PROJECT_DIR/$WEST_MANIFEST_FILE" .
+        echo "After west init:"
+        ls -la .west/
+        echo "Running west update..."
+        .venv/bin/west update --narrow --fetch-opt=--depth=1
+        echo "West update completed"
+        echo "Checking if deps was created:"
+        ls -la deps/ 2>/dev/null || echo "ERROR: deps directory not created"
+      else
+        echo "West modules already cached — skipping update"
+      fi
+    - |
+      if [ -f "$ZEPHYR_BASE/scripts/requirements.txt" ]; then
+        echo "Installing pip requirements from $ZEPHYR_BASE/scripts/requirements.txt"
+        .venv/bin/pip install -r "$ZEPHYR_BASE/scripts/requirements.txt"
+      else
+        echo "ERROR: requirements.txt not found at $ZEPHYR_BASE/scripts/requirements.txt"
+        echo "Checking ZEPHYR_BASE=$ZEPHYR_BASE"
+        ls -la "$ZEPHYR_BASE/" 2>/dev/null || echo "ZEPHYR_BASE directory doesn't exist"
+        ls -la deps/ 2>/dev/null || echo "deps directory doesn't exist"
+        exit 1
+      fi
+    - |
+      if [ ! -f "${ZEPHYR_SDK_INSTALL}/setup.sh" ]; then
+        SDK_BASE_URL="https://github.com/zephyrproject-rtos/sdk-ng/releases/download"
+        SDK_FILE="zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_gnu.tar.xz"
+        wget --progress=dot:giga -q "${SDK_BASE_URL}/v${ZEPHYR_SDK_VERSION}/${SDK_FILE}"
+        tar xf "$SDK_FILE" -C "$CI_PROJECT_DIR"
+        rm "$SDK_FILE"
+      fi
+    - |
+      . ${ZEPHYR_SDK_INSTALL}/setup.sh -c
+      export PATH="${ZEPHYR_SDK_INSTALL}/x86_64-zephyr-elf/bin:$PATH"
+      echo "Checking zpp_lib dependency"
+      ls -la deps/
+      ls -la deps/zpp_lib/configs/ || true
+      find . -path "*/zpp_lib/configs/prj.conf"
+      .venv/bin/west twister \
+        --platform "$TWISTER_PLATFORM" \
+        --testsuite-root "$CI_PROJECT_DIR/$TWISTER_ROOT" \
+        --outdir twister-out \
+        --inline-logs \
+        --overflow-as-errors \
+        --emulation \
+        -vvv
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - twister-out/twister.xml
+      - twister-out/twister.json
+      - twister-out/twister.log
+    reports:
+      junit: twister-out/twister.xml
+
+sync_docs:
+  stage: sync
+  image: alpine:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  before_script:
+    - apk add --no-cache git bash
+    
+  script:
+    - echo "Cloning public repo"
+    - git clone --single-branch --branch "$PUBLIC_BRANCH" "https://github.com/${PUBLIC_REPO}.git" public
+    - echo "Creating required directories"
+    - |
+      mkdir -p public/weather_station/
+      mkdir -p public/weather_station/src/
+      mkdir -p public/weather_station/src/sensor
+      mkdir -p public/weather_station/src/display
+      mkdir -p public/weather_station/tests
+      mkdir -p public/weather_station/tests/sensor_device
+      mkdir -p public/weather_station/tests/sensor_device/boards
+      mkdir -p public/weather_station/tests/sensor_device/src
+
+    - echo "Copying files from GitLab private repo to public repo"
+    - |
+      cp .gitlab-ci.yml public/.gitlab-ci.yml
+      
+      cp weather_station/src/sensor/sensor_device.hpp public/weather_station/src/sensor/sensor_device.hpp
+      cp weather_station/src/sensor/sensor_device.cpp public/weather_station/src/sensor/sensor_device.cpp
+      cp weather_station/src/display/fonts.hpp public/weather_station/src/display/fonts.hpp
+      cp weather_station/src/display/fonts_DejaVuSans_16.cpp public/weather_station/src/display/fonts_DejaVuSans_16.cpp
+      cp weather_station/src/display/fonts_DejaVuSans_18.cpp public/weather_station/src/display/fonts_DejaVuSans_18.cpp
+      cp weather_station/src/display/humidity_icon_50.hpp public/weather_station/src/display/humidity_icon_50.hpp
+      cp weather_station/src/display/thermometer_icon_50.hpp public/weather_station/src/display/thermometer_icon_50.hpp
+      cp weather_station/src/display/ws_display.hpp public/weather_station/src/display/ws_display.hpp
+      cp weather_station/src/display/ws_display.cpp public/weather_station/src/display/ws_display.cpp
+      
+      cp weather_station/tests/sensor_device/CMakeLists.txt public/weather_station/tests/sensor_device/CMakeLists.txt
+      cp weather_station/tests/sensor_device/Kconfig public/weather_station/tests/sensor_device/Kconfig
+      cp weather_station/tests/sensor_device/prj.conf public/weather_station/tests/sensor_device/prj.conf
+      cp weather_station/tests/sensor_device/testcase.yaml public/weather_station/tests/sensor_device/testcase.yaml
+      cp weather_station/tests/sensor_device/boards/qemu_x86.overlay public/weather_station/tests/sensor_device/boards/qemu_x86.overlay
+      cp weather_station/tests/sensor_device/src/test_sensor_device_skeleton.cpp public/weather_station/tests/sensor_device/src/test_sensor_device.cpp
+      
+    - echo "Commit and push changes"
+    - |
+      cd public
+      
+      git config user.email "ci@gitlab.forge.hefr.ch"
+      git config user.name "GitLab CI"
+
+      git add .
+
+      if git diff --cached --quiet; then
+        echo "No changes to commit"
+      else
+        : "${PUBLIC_REPO_TOKEN:?Set PUBLIC_REPO_TOKEN to a GitHub token with write access}"
+        git commit -m "Sync public documentation from GitLab private repository"
+        GIT_TERMINAL_PROMPT=0 git \
+          -c credential.helper= \
+          -c 'credential.helper=!f() { echo username=x-access-token; printf "password=%s\n" "$PUBLIC_REPO_TOKEN"; }; f' \
+          push origin "$PUBLIC_BRANCH"
+      fi

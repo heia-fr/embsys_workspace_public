@@ -1,0 +1,19 @@
+tests:
+  weather_station.sensor_device:
+    tags:
+      - weather_station
+      - tp01
+    timeout: 150
+    extra_conf_files: 
+      - ../../../deps/zpp_lib/configs/prj.conf
+      - ../../../deps/zpp_lib/configs/prj_gpio.conf
+      - ../../../deps/zpp_lib/configs/prj_hts221.conf
+      - ../../../deps/zpp_lib/configs/prj_display.conf
+      - ../../../deps/zpp_lib/configs/prj_test.conf
+    extra_args: 
+      - platform:qemu_x86/atom:CONFIG_EMUL=y
+      - platform:qemu_x86/atom:CONFIG_SYS_CLOCK_TICKS_PER_SEC=5000
+      - platform:qemu_x86/atom:DTC_OVERLAY_FILE=../../../deps/zpp_lib/configs/boards/qemu_x86.overlay
+      - platform:disco_l475_iot1/stm32l475xx:SHIELD=adafruit_2_8_tft_touch_v2
+
+      
