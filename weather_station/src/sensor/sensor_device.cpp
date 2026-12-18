@@ -41,9 +41,9 @@ namespace weather_station {
 zpp_lib::ZephyrResult SensorDevice::initialize() {
   zpp_lib::ZephyrResult res;
 #if CONFIG_HTS221
-  _sensorDevice = DEVICE_DT_GET_ANY(st_hts221);
-  if (!device_is_ready(_sensorDevice)) {
-    ZPP_LOG_ERR("Device %s not found", _sensorDevice->name);
+  _sensor_device = DEVICE_DT_GET_ANY(st_hts221);
+  if (!device_is_ready(_sensor_device)) {
+    ZPP_LOG_ERR("Device %s not found", _sensor_device->name);
     res.assign_error(zpp_lib::ZephyrErrorCode::Nodev);
     return res;
   }
@@ -57,7 +57,7 @@ zpp_lib::ZephyrResult SensorDevice::initialize() {
 zpp_lib::ZephyrResult SensorDevice::read_temperature(float& temperature) {
   zpp_lib::ZephyrResult res;
 #if CONFIG_HTS221
-  auto ret = sensor_sample_fetch(_sensorDevice);
+  auto ret = sensor_sample_fetch(_sensor_device);
   if (ret < 0) {
     ZPP_LOG_ERR("Failed to fetch sensor data: %d", ret);
     res.assign_error(zpp_lib::zephyr_to_zpp_error_code(ret));
@@ -65,7 +65,7 @@ zpp_lib::ZephyrResult SensorDevice::read_temperature(float& temperature) {
   }
 
   struct sensor_value temperature_sv = {};
-  sensor_channel_get(_sensorDevice, SENSOR_CHAN_AMBIENT_TEMP, &temperature_sv);
+  sensor_channel_get(_sensor_device, SENSOR_CHAN_AMBIENT_TEMP, &temperature_sv);
 
   temperature = sensor_value_to_float(&temperature_sv);
 #else   // CONFIG_HTS221
@@ -81,7 +81,7 @@ zpp_lib::ZephyrResult SensorDevice::read_temperature(float& temperature) {
 zpp_lib::ZephyrResult SensorDevice::read_humidity(float& humidity) {
   zpp_lib::ZephyrResult res;
 #if CONFIG_HTS221
-  auto ret = sensor_sample_fetch(_sensorDevice);
+  auto ret = sensor_sample_fetch(_sensor_device);
   if (ret < 0) {
     ZPP_LOG_ERR("Failed to fetch sensor data: %d", ret);
     res.assign_error(zpp_lib::zephyr_to_zpp_error_code(ret));
@@ -89,7 +89,7 @@ zpp_lib::ZephyrResult SensorDevice::read_humidity(float& humidity) {
   }
 
   struct sensor_value humidity_sv = {};
-  sensor_channel_get(_sensorDevice, SENSOR_CHAN_HUMIDITY, &humidity_sv);
+  sensor_channel_get(_sensor_device, SENSOR_CHAN_HUMIDITY, &humidity_sv);
 
   humidity = sensor_value_to_float(&humidity_sv);
 #else

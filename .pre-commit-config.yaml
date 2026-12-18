@@ -34,7 +34,7 @@ repos:
     files: ^(blinky)/.*\.(c|cc|cpp|cxx)$
   - id: clang-tidy-weather-station
     name: clang-tidy-weather-station
-    entry: python deps/zpp_lib/scripts/run_clang_tidy.py --app weather_station --board disco_l475_iot1 --shield adafruit_2_8_tft_touch_v2 --configs "log+debug+hts221+display" --header-root "weather_station" --wd "."
+    entry: python deps/zpp_lib/scripts/run_clang_tidy.py --app weather_station --board disco_l475_iot1 --shield adafruit_2_8_tft_touch_v2 --configs "log+debug+hts221+display" --header-root "weather_station" --wd "." --app-config prj_tp02.conf
     language: python
     pass_filenames: true
     require_serial: true

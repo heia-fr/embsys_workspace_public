@@ -164,7 +164,7 @@ void WSDisplay::display_temperature(float temperature) {
 
 void WSDisplay::display_humidity(float humidity) {
   _display.set_font(get_font16());
-  std::string str    = print_msg(static_cast<double>(humidity), "{%.1f}%");
+  std::string str    = print_msg(static_cast<double>(humidity), "{%.1f}%%");
   uint32_t str_width = _display.get_string_width(str);
   uint32_t text_xpos = _humidity_text_mid_xpos - (str_width / 2);
   uint32_t text_ypos = _humidity_text_ypos - (_display.get_font()->height / 2);

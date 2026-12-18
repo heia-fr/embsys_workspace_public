@@ -47,7 +47,7 @@ public:
 
 private:
   // data members
-  const struct device* _sensorDevice = nullptr;
+  const struct device* _sensor_device = nullptr;
 };
 
 }  // namespace weather_station

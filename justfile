@@ -1,7 +1,7 @@
 prefix := "/"
 working_dir := `python -c "from pathlib import Path; print(Path.cwd().as_posix())"`
 zpp_lib_dir := "deps/zpp_lib"
-default_board := "nrf5340dk/nrf5340/cpuapp"
+default_board := "disco_l475_iot1"
 default_shield := "adafruit_2_8_tft_touch_v2"
 
 # CREATE A NEW APPLICATION FROM github template
