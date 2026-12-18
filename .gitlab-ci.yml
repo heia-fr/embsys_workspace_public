@@ -184,6 +184,11 @@ sync_docs:
     - echo "Copying files from GitLab private repo to public repo"
     - |
       cp .gitlab-ci.yml public/.gitlab-ci.yml
+
+      cp justfile public
+      cp .clang-format public
+      cp .clang-tidy public
+      cp .pre-commit-config.yaml public
       
       cp weather_station/src/sensor/sensor_device.hpp public/weather_station/src/sensor/sensor_device.hpp
       cp weather_station/src/sensor/sensor_device.cpp public/weather_station/src/sensor/sensor_device.cpp

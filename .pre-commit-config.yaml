@@ -1,0 +1,48 @@
+exclude: .*\.(yaml|conf|overlay|txt|bmp|png)$|(Kconfig)|py$
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v6.0.0
+  hooks:
+  -   id: check-yaml
+      files: \.(yaml|yml)$
+      args: [--allow-multiple-documents]
+  -   id: end-of-file-fixer
+      files: \.(c|cc|cpp|cxx|h|hpp|hxx)$
+  -   id: trailing-whitespace
+      files: \.(c|cc|cpp|cxx|h|hpp|hxx)$
+- repo: https://github.com/pre-commit/mirrors-clang-format
+  rev: 'v22.1.5'
+  hooks:
+  - id: clang-format
+    files: \.(c|cc|cpp|cxx|h|hpp|hxx)$  
+- repo: local
+  hooks:
+  - id: copyright
+    name: Check copyright
+    entry: python deps/zpp_lib/scripts/check_copyright.py
+    language: python
+    pass_filenames: true
+    files: \.(c|cc|cpp|cxx|h|hpp|hxx)$
+- repo: local
+  hooks:
+  - id: clang-tidy-blinky
+    name: clang-tidy-blinky
+    entry: python deps/zpp_lib/scripts/run_clang_tidy.py --app blinky --board disco_l475_iot1 --shield adafruit_2_8_tft_touch_v2 --configs "log+debug+gpio" --header-root "blinky" --wd "."
+    language: python
+    pass_filenames: true
+    require_serial: true
+    files: ^(blinky)/.*\.(c|cc|cpp|cxx)$
+  - id: clang-tidy-weather-station
+    name: clang-tidy-weather-station
+    entry: python deps/zpp_lib/scripts/run_clang_tidy.py --app weather_station --board disco_l475_iot1 --shield adafruit_2_8_tft_touch_v2 --configs "log+debug+hts221+display" --header-root "weather_station" --wd "."
+    language: python
+    pass_filenames: true
+    require_serial: true
+    files: ^(weather_station)/(?!tests/).*\.(c|cc|cpp|cxx)$
+  - id: clang-tidy-weather-station-sensor-device
+    name: clang-tidy-weather-station-sensor-device
+    entry: python deps/zpp_lib/scripts/run_clang_tidy.py --app weather_station/tests/sensor_device --board disco_l475_iot1 --shield adafruit_2_8_tft_touch_v2 --configs "log+debug+hts221+display+test" --header-root "weather_station" --wd "."
+    language: python
+    pass_filenames: true
+    require_serial: true
+    files: ^(weather_station)/tests/sensor_device/.*\.(c|cc|cpp|cxx)$
